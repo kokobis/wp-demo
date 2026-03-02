@@ -1,0 +1,2675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>NJO Bracket Tracker</title>
+  <style>
+    /* ============================================================
+       RESET + BASE
+    ============================================================ */
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --blue:         #0066CC;
+      --blue-dark:    #004499;
+      --blue-nav:     #003366;
+      --blue-light:   #E6F2FF;
+      --black:        #000000;
+      --gray-900:     #1A1A1A;
+      --gray-700:     #333333;
+      --gray-500:     #666666;
+      --gray-300:     #999999;
+      --gray-100:     #E5E5E5;
+      --gray-50:      #F5F5F5;
+      --white:        #FFFFFF;
+      --green:        #008000;
+      --green-bg:     #E8F5E9;
+      --red:          #CC0000;
+      --red-bg:       #FDECEA;
+      --orange:       #E65C00;
+
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --margin: 16px;
+      --radius: 8px;
+      --nav-h: 60px;
+    }
+
+    html, body {
+      font-family: var(--font);
+      background: var(--gray-50);
+      color: var(--black);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 430px;
+      margin: 0 auto;
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* ============================================================
+       SCREEN MANAGEMENT
+    ============================================================ */
+    .screen { display: none; min-height: 100vh; padding-bottom: calc(var(--nav-h) + 8px); }
+    .screen.active { display: block; }
+
+    /* ============================================================
+       SHARED COMPONENTS
+    ============================================================ */
+
+    /* Top bar */
+    .top-bar {
+      background: var(--blue-nav);
+      color: var(--white);
+      padding: 14px var(--margin);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .top-bar .title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .top-bar .back-btn {
+      font-size: 15px;
+      color: var(--white);
+      opacity: 0.85;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 4px 0;
+      font-family: var(--font);
+    }
+    .top-bar .icon-btn {
+      width: 36px;
+      height: 36px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      cursor: pointer;
+    }
+
+    /* Bottom nav */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 430px;
+      height: var(--nav-h);
+      background: var(--white);
+      border-top: 1px solid var(--gray-100);
+      display: flex;
+      z-index: 200;
+    }
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+      color: var(--gray-300);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 4px 0;
+      background: none;
+      border: none;
+      font-family: var(--font);
+    }
+    .nav-item.active { color: var(--blue); }
+    .nav-item .nav-icon { font-size: 22px; }
+
+    /* Cards */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: var(--card-padding, 16px);
+      margin: 0 var(--margin);
+    }
+    .card + .card { margin-top: 12px; }
+
+    /* Section label */
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: var(--gray-500);
+      padding: 16px var(--margin) 8px;
+    }
+
+    /* Divider */
+    .divider {
+      height: 1px;
+      background: var(--gray-100);
+      margin: 12px 0;
+    }
+
+    /* ============================================================
+       SCREEN 1: TOURNAMENT SELECTION
+    ============================================================ */
+    #screen-tournament .hero {
+      background: var(--blue-nav);
+      color: var(--white);
+      padding: 32px var(--margin) 28px;
+      text-align: center;
+    }
+    #screen-tournament .hero .app-logo {
+      font-size: 36px;
+      margin-bottom: 8px;
+    }
+    #screen-tournament .hero h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
+    }
+    #screen-tournament .hero p {
+      font-size: 14px;
+      opacity: 0.8;
+    }
+
+    .tournament-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      margin: 0 var(--margin);
+      overflow: hidden;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: border-color 0.15s;
+    }
+    .tournament-card:active { border-color: var(--blue); }
+    .tournament-card.featured .tc-header {
+      background: var(--blue);
+      color: var(--white);
+      padding: 10px 16px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .tc-body {
+      padding: 16px;
+    }
+    .tc-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--black);
+      letter-spacing: 0.3px;
+      margin-bottom: 4px;
+    }
+    .tc-dates {
+      font-size: 14px;
+      color: var(--gray-500);
+      margin-bottom: 10px;
+    }
+    .tc-meta {
+      display: flex;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--gray-700);
+    }
+    .tc-meta span { display: flex; align-items: center; gap: 4px; }
+    .tc-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px 16px;
+    }
+    .tc-location { font-size: 13px; color: var(--gray-500); }
+    .tc-chevron { font-size: 20px; color: var(--gray-300); }
+
+    /* ============================================================
+       SCREEN 2: TEAM SEARCH
+    ============================================================ */
+    #screen-team-search .search-box {
+      margin: 16px var(--margin) 0;
+      position: relative;
+    }
+    #screen-team-search .search-box input {
+      width: 100%;
+      height: 52px;
+      border: 2px solid var(--gray-100);
+      border-radius: var(--radius);
+      padding: 0 16px 0 44px;
+      font-size: 17px;
+      font-family: var(--font);
+      color: var(--black);
+      background: var(--white);
+      outline: none;
+    }
+    #screen-team-search .search-box input:focus { border-color: var(--blue); }
+    #screen-team-search .search-icon {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 20px;
+    }
+    .team-result {
+      background: var(--white);
+      padding: 14px var(--margin);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      border-bottom: 1px solid var(--gray-100);
+    }
+    .team-result:active { background: var(--blue-light); }
+    .tr-info .tr-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--black);
+      letter-spacing: 0.3px;
+    }
+    .tr-info .tr-div {
+      font-size: 13px;
+      color: var(--gray-500);
+      margin-top: 2px;
+    }
+    .tr-badge {
+      background: var(--blue);
+      color: var(--white);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      letter-spacing: 0.5px;
+    }
+    .tr-chevron { font-size: 20px; color: var(--gray-300); }
+
+    /* ============================================================
+       SCREEN 3: HOME (NEXT GAME VIEW)
+    ============================================================ */
+    #screen-home .sticky-next {
+      background: var(--blue-nav);
+      color: var(--white);
+      padding: 16px var(--margin);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .next-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      opacity: 0.7;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .next-label .pulse {
+      width: 8px; height: 8px;
+      background: #4FC3F7;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.8); }
+    }
+    .next-time {
+      font-size: 36px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      line-height: 1;
+      margin-bottom: 4px;
+    }
+    .next-opponent {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+    }
+    .next-venue {
+      font-size: 13px;
+      opacity: 0.75;
+      margin-bottom: 10px;
+    }
+    .next-countdown {
+      font-size: 13px;
+      font-weight: 600;
+      background: rgba(255,255,255,0.15);
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .next-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .next-actions button {
+      flex: 1;
+      height: 44px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      font-family: var(--font);
+      border: none;
+    }
+    .btn-directions {
+      background: var(--white);
+      color: var(--blue-nav);
+    }
+    .btn-remind {
+      background: rgba(255,255,255,0.2);
+      color: var(--white);
+      border: 1px solid rgba(255,255,255,0.4) !important;
+    }
+
+    /* Path cards */
+    .path-card {
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .path-card:active { opacity: 0.85; }
+    .path-card.win { background: var(--green-bg); border: 2px solid var(--green); }
+    .path-card.loss { background: var(--red-bg); border: 2px solid var(--red); }
+    .path-icon {
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+    .path-info { flex: 1; }
+    .path-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    .path-card.win .path-label { color: var(--green); }
+    .path-card.loss .path-label { color: var(--red); }
+    .path-result {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--black);
+      letter-spacing: 0.2px;
+    }
+    .path-details {
+      font-size: 13px;
+      color: var(--gray-500);
+      margin-top: 2px;
+    }
+    .path-chevron { font-size: 18px; color: var(--gray-300); }
+
+    /* Completed game row */
+    .game-row {
+      display: flex;
+      align-items: center;
+      padding: 12px 0;
+      gap: 10px;
+      cursor: pointer;
+    }
+    .game-row + .game-row { border-top: 1px solid var(--gray-100); }
+    .gr-status {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .gr-status.win { background: var(--green-bg); color: var(--green); }
+    .gr-status.loss { background: var(--red-bg); color: var(--red); }
+    .gr-status.next { background: var(--blue-light); color: var(--blue); }
+    .gr-status.future { background: var(--gray-50); color: var(--gray-300); }
+    .gr-body { flex: 1; }
+    .gr-time { font-size: 13px; font-weight: 700; color: var(--black); }
+    .gr-opp { font-size: 13px; color: var(--gray-500); margin-top: 1px; }
+    .gr-score {
+      font-size: 14px;
+      font-weight: 800;
+      text-align: right;
+    }
+    .gr-score.win { color: var(--green); }
+    .gr-score.loss { color: var(--red); }
+    .gr-score.tbd { color: var(--gray-300); }
+
+    /* Summary banner */
+    .day-summary {
+      background: var(--blue-nav);
+      color: var(--white);
+      margin: 0 var(--margin);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    }
+    .ds-label { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; opacity: 0.7; }
+    .ds-range { font-size: 17px; font-weight: 800; margin-top: 2px; }
+    .ds-chevron { font-size: 22px; opacity: 0.6; }
+
+    /* ============================================================
+       SCREEN 4: DAILY TIMELINE
+    ============================================================ */
+    .timeline-summary {
+      background: var(--blue-nav);
+      color: var(--white);
+      padding: 20px var(--margin);
+    }
+    .ts-date { font-size: 13px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; opacity: 0.7; margin-bottom: 4px; }
+    .ts-headline { font-size: 24px; font-weight: 900; margin-bottom: 8px; }
+    .ts-stats {
+      display: flex;
+      gap: 20px;
+    }
+    .ts-stat { font-size: 13px; }
+    .ts-stat strong { display: block; font-size: 20px; font-weight: 900; }
+
+    .timeline-item {
+      display: flex;
+      gap: 0;
+      padding: 0 var(--margin);
+    }
+    .ti-left {
+      width: 64px;
+      flex-shrink: 0;
+      text-align: right;
+      padding-right: 12px;
+      padding-top: 16px;
+    }
+    .ti-time { font-size: 13px; font-weight: 700; color: var(--black); }
+    .ti-date-label { font-size: 10px; color: var(--gray-500); }
+    .ti-track {
+      width: 2px;
+      background: var(--gray-100);
+      position: relative;
+      flex-shrink: 0;
+    }
+    .ti-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      position: absolute;
+      left: 50%;
+      top: 20px;
+      transform: translateX(-50%);
+    }
+    .ti-dot.win { background: var(--green); }
+    .ti-dot.loss { background: var(--red); }
+    .ti-dot.next { background: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
+    .ti-dot.future { background: var(--gray-300); }
+    .ti-dot.break { background: var(--gray-100); border: 2px solid var(--gray-300); }
+    .ti-content {
+      flex: 1;
+      padding: 12px 0 12px 16px;
+    }
+    .tic-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      cursor: pointer;
+    }
+    .tic-card:active { opacity: 0.85; }
+    .tic-card.next-card { border: 2px solid var(--blue); }
+    .tic-type { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+    .tic-type.win { color: var(--green); }
+    .tic-type.loss { color: var(--red); }
+    .tic-type.next { color: var(--blue); }
+    .tic-type.future { color: var(--gray-500); }
+    .tic-opp { font-size: 16px; font-weight: 800; color: var(--black); letter-spacing: 0.2px; }
+    .tic-venue { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+    .tic-score { font-size: 15px; font-weight: 900; margin-top: 4px; }
+    .tic-score.win { color: var(--green); }
+    .tic-score.loss { color: var(--red); }
+    .tic-condition { font-size: 12px; color: var(--orange); font-weight: 600; margin-top: 2px; }
+
+    .break-row {
+      text-align: center;
+      padding: 8px 0;
+      font-size: 12px;
+      color: var(--gray-300);
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+
+    /* ============================================================
+       SCREEN 5: BRACKET VIEW
+    ============================================================ */
+    .bracket-tabs {
+      display: flex;
+      background: var(--white);
+      border-bottom: 2px solid var(--gray-100);
+    }
+    .btab {
+      flex: 1;
+      height: 48px;
+      background: none;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      color: var(--gray-500);
+      cursor: pointer;
+      font-family: var(--font);
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+    }
+    .btab.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+    .bracket-section { display: none; }
+    .bracket-section.active { display: block; }
+
+    .round-header {
+      background: var(--gray-900);
+      color: var(--white);
+      padding: 10px var(--margin);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+
+    .bracket-game {
+      background: var(--white);
+      margin: 0 var(--margin) 10px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+    }
+    .bracket-game.my-game { border: 2px solid var(--blue); margin-top: 10px; }
+    .bracket-game.my-game .bg-header {
+      background: var(--blue);
+      color: var(--white);
+      padding: 6px 12px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .bg-body { padding: 12px; }
+    .bg-meta { font-size: 11px; color: var(--gray-500); margin-bottom: 8px; font-weight: 600; }
+    .bg-teams { }
+    .bg-team {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 0;
+    }
+    .bg-team + .bg-team { border-top: 1px solid var(--gray-100); }
+    .bg-team-name {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .my-dot {
+      width: 10px; height: 10px;
+      background: var(--blue);
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .bg-score {
+      font-size: 20px;
+      font-weight: 900;
+    }
+    .bg-score.winner { color: var(--green); }
+    .bg-score.loser { color: var(--red); }
+    .bg-score.future { color: var(--gray-300); font-size: 14px; }
+    .bg-connector {
+      text-align: center;
+      font-size: 12px;
+      color: var(--gray-300);
+      padding: 6px 0;
+      letter-spacing: 0.5px;
+    }
+    .bg-connector.advance { color: var(--green); font-weight: 700; }
+
+    /* Focus view path */
+    .path-step {
+      display: flex;
+      padding: 0 var(--margin);
+      gap: 0;
+    }
+    .ps-track {
+      width: 3px;
+      background: var(--blue);
+      margin-left: 18px;
+      position: relative;
+    }
+    .ps-track.loss { background: var(--red); }
+    .ps-track.neutral { background: var(--gray-300); }
+    .ps-node {
+      width: 12px; height: 12px;
+      border-radius: 50%;
+      background: var(--blue);
+      position: absolute;
+      left: 50%;
+      top: 18px;
+      transform: translateX(-50%);
+    }
+    .ps-node.win { background: var(--green); }
+    .ps-node.loss { background: var(--red); }
+    .ps-node.current { background: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
+    .ps-content { flex: 1; padding: 12px 0 12px 20px; }
+    .psc-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      cursor: pointer;
+    }
+    .psc-card.current-game { border: 2px solid var(--blue); }
+    .psc-card.complete-win { border-left: 4px solid var(--green); }
+    .psc-card.complete-loss { border-left: 4px solid var(--red); }
+    .psc-round { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+    .psc-round.win { color: var(--green); }
+    .psc-round.loss { color: var(--red); }
+    .psc-round.current { color: var(--blue); }
+    .psc-round.future { color: var(--gray-500); }
+    .psc-matchup { font-size: 15px; font-weight: 800; color: var(--black); }
+    .psc-info { font-size: 12px; color: var(--gray-500); margin-top: 3px; }
+    .psc-score { font-size: 16px; font-weight: 900; margin-top: 4px; }
+    .psc-score.win { color: var(--green); }
+    .psc-score.loss { color: var(--red); }
+
+    .branch-label {
+      margin: 4px var(--margin) 0 calc(var(--margin) + 38px);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--gray-400, #aaa);
+    }
+
+    /* ============================================================
+       SCREEN 6: GAME DETAIL
+    ============================================================ */
+    .game-detail-header {
+      background: var(--blue-nav);
+      color: var(--white);
+      padding: 20px var(--margin) 24px;
+    }
+    .gdh-round { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
+    .gdh-gnum { font-size: 32px; font-weight: 900; line-height: 1; margin-bottom: 4px; }
+    .gdh-time { font-size: 16px; opacity: 0.85; }
+    .gdh-countdown { font-size: 13px; font-weight: 600; background: rgba(255,255,255,0.15); display: inline-block; padding: 4px 10px; border-radius: 12px; margin-top: 8px; }
+
+    .scoreboard {
+      background: var(--white);
+      margin: 0 var(--margin);
+      border-radius: var(--radius);
+      overflow: hidden;
+      margin-top: -12px;
+    }
+    .sb-team {
+      display: flex;
+      align-items: center;
+      padding: 16px;
+      gap: 12px;
+    }
+    .sb-team.my-team { background: var(--blue-light); }
+    .sb-team + .sb-team { border-top: 1px solid var(--gray-100); }
+    .sb-dot {
+      width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0;
+    }
+    .sb-dot.my { background: var(--blue); }
+    .sb-dot.opp { background: var(--gray-700); }
+    .sb-name { flex: 1; }
+    .sb-team-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray-500); }
+    .sb-team-name { font-size: 17px; font-weight: 800; letter-spacing: 0.3px; color: var(--black); }
+    .sb-score {
+      font-size: 36px;
+      font-weight: 900;
+      min-width: 44px;
+      text-align: center;
+    }
+    .sb-score.winner { color: var(--green); }
+    .sb-score.loser { color: var(--red); }
+    .sb-score.tbd { color: var(--gray-300); font-size: 22px; }
+
+    .result-banner {
+      margin: 12px var(--margin);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 800;
+      text-align: center;
+    }
+    .result-banner.win { background: var(--green-bg); color: var(--green); }
+    .result-banner.loss { background: var(--red-bg); color: var(--red); }
+    .result-banner.upcoming { background: var(--blue-light); color: var(--blue); }
+
+    .venue-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      margin: 0 var(--margin);
+      overflow: hidden;
+    }
+    .vc-header { padding: 12px 16px; border-bottom: 1px solid var(--gray-100); }
+    .vc-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray-500); margin-bottom: 4px; }
+    .vc-name { font-size: 17px; font-weight: 800; }
+    .vc-address { font-size: 13px; color: var(--gray-500); margin-top: 2px; }
+    .vc-actions { padding: 12px 16px; }
+    .btn-full {
+      width: 100%;
+      height: 52px;
+      border-radius: var(--radius);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: var(--font);
+      letter-spacing: 0.3px;
+      border: none;
+    }
+    .btn-primary { background: var(--blue); color: var(--white); }
+    .btn-primary:active { background: var(--blue-dark); }
+    .btn-secondary {
+      background: var(--white);
+      color: var(--blue);
+      border: 2px solid var(--blue) !important;
+      margin-top: 10px;
+    }
+
+    .stakes-card {
+      background: var(--white);
+      border-radius: var(--radius);
+      margin: 0 var(--margin);
+      padding: 16px;
+    }
+    .stakes-card .stakes-row {
+      display: flex;
+      gap: 12px;
+      padding: 8px 0;
+    }
+    .stakes-card .stakes-row + .stakes-row { border-top: 1px solid var(--gray-100); }
+    .stakes-icon { font-size: 20px; flex-shrink: 0; width: 28px; }
+    .stakes-text { font-size: 14px; color: var(--gray-700); line-height: 1.4; }
+    .stakes-text strong { color: var(--black); font-weight: 700; }
+
+    /* ============================================================
+       ADMIN PANEL
+    ============================================================ */
+    #screen-admin {
+      background: var(--gray-900);
+      color: var(--white);
+    }
+    #screen-admin .admin-header {
+      background: #1a0033;
+      padding: 20px var(--margin);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #screen-admin .admin-header h1 {
+      font-size: 20px;
+      font-weight: 800;
+    }
+    #screen-admin .admin-section {
+      padding: 20px var(--margin);
+    }
+    #screen-admin .admin-section h2 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--gray-300);
+      margin-bottom: 12px;
+    }
+    .admin-game-card {
+      background: #2a2a2a;
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .agc-meta { font-size: 12px; color: var(--gray-300); font-weight: 600; margin-bottom: 8px; }
+    .agc-matchup { font-size: 15px; font-weight: 800; color: var(--white); margin-bottom: 10px; }
+    .agc-buttons { display: flex; gap: 8px; }
+    .agc-btn {
+      flex: 1;
+      height: 44px;
+      border-radius: var(--radius);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: var(--font);
+      letter-spacing: 0.5px;
+      border: none;
+    }
+    .agc-btn.win-btn { background: var(--green); color: var(--white); }
+    .agc-btn.loss-btn { background: var(--red); color: var(--white); }
+    .agc-btn.reset-btn { background: #444; color: var(--white); }
+    .agc-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .admin-state-indicator {
+      background: #2a2a2a;
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 16px;
+      font-size: 13px;
+      color: var(--gray-300);
+    }
+    .admin-state-indicator strong { color: var(--white); }
+
+    /* Toast notification */
+    .toast {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--gray-900);
+      color: var(--white);
+      padding: 12px 20px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      z-index: 1000;
+      opacity: 0;
+      transition: opacity 0.3s;
+      white-space: nowrap;
+      max-width: 90vw;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Score update flash */
+    .update-flash {
+      animation: flash 0.5s ease-out;
+    }
+    @keyframes flash {
+      0% { background: #FFD700; }
+      100% { background: transparent; }
+    }
+
+    /* Conditional label */
+    .cond-label {
+      font-size: 11px;
+      color: var(--orange);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin: 0 var(--margin);
+      padding: 6px 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* ============================================================
+       CELEBRATION OVERLAY
+    ============================================================ */
+    .celebration-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    .celebration-overlay.show {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .cel-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+    }
+    .cel-sheet {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 430px;
+      border-radius: 20px 20px 0 0;
+      padding: 28px 24px 48px;
+      text-align: center;
+      transform: translateY(100%);
+      transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .celebration-overlay.show .cel-sheet {
+      transform: translateY(0);
+    }
+    .cel-sheet.win  { background: linear-gradient(160deg, #003366 0%, #0066CC 100%); color: var(--white); }
+    .cel-sheet.loss { background: linear-gradient(160deg, #1a0000 0%, #660000 100%); color: var(--white); }
+
+    .cel-handle {
+      width: 40px; height: 4px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 2px;
+      margin: 0 auto 24px;
+    }
+    .cel-emoji {
+      font-size: 64px;
+      line-height: 1;
+      margin-bottom: 12px;
+      animation: bounceIn 0.6s 0.3s both;
+    }
+    @keyframes bounceIn {
+      0%   { transform: scale(0.3); opacity: 0; }
+      60%  { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .cel-headline {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .cel-score {
+      font-size: 18px;
+      font-weight: 700;
+      opacity: 0.85;
+      margin-bottom: 24px;
+    }
+    .cel-divider {
+      height: 1px;
+      background: rgba(255,255,255,0.2);
+      margin: 0 0 20px;
+    }
+    .cel-next-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      opacity: 0.6;
+      margin-bottom: 6px;
+    }
+    .cel-next-time {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+    .cel-next-opp {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .cel-next-venue {
+      font-size: 13px;
+      opacity: 0.7;
+      margin-bottom: 28px;
+    }
+    .cel-no-next {
+      font-size: 20px;
+      font-weight: 700;
+      opacity: 0.9;
+      margin-bottom: 28px;
+      padding: 16px;
+      background: rgba(255,255,255,0.1);
+      border-radius: var(--radius);
+    }
+    .cel-dismiss {
+      width: 100%;
+      height: 56px;
+      border-radius: var(--radius);
+      background: var(--white);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      font-family: var(--font);
+      border: none;
+    }
+    .cel-sheet.win  .cel-dismiss { color: var(--blue-nav); }
+    .cel-sheet.loss .cel-dismiss { color: var(--red); }
+
+    /* ============================================================
+       QUICK RESULT SHEET (hidden tap on NEXT GAME header)
+    ============================================================ */
+    .quick-sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: rgba(0,0,0,0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+    .quick-sheet-backdrop.show { opacity: 1; pointer-events: all; }
+
+    .quick-sheet {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%) translateY(100%);
+      width: 100%;
+      max-width: 430px;
+      background: var(--gray-900);
+      border-radius: 20px 20px 0 0;
+      padding: 16px 20px 40px;
+      z-index: 600;
+      transition: transform 0.3s cubic-bezier(0.34, 1.2, 0.64, 1);
+    }
+    .quick-sheet.show { transform: translateX(-50%) translateY(0); }
+
+    .qs-handle {
+      width: 40px; height: 4px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 2px;
+      margin: 0 auto 16px;
+    }
+    .qs-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--gray-300);
+      margin-bottom: 12px;
+    }
+    .qs-game-info {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--white);
+      margin-bottom: 16px;
+    }
+    .qs-game-meta {
+      font-size: 13px;
+      color: var(--gray-300);
+      margin-bottom: 16px;
+    }
+    .qs-buttons { display: flex; gap: 10px; margin-bottom: 12px; }
+    .qs-win-btn {
+      flex: 1; height: 56px; border-radius: var(--radius);
+      background: var(--green); color: var(--white);
+      font-size: 15px; font-weight: 800; border: none; cursor: pointer;
+      font-family: var(--font); letter-spacing: 0.5px;
+    }
+    .qs-loss-btn {
+      flex: 1; height: 56px; border-radius: var(--radius);
+      background: var(--red); color: var(--white);
+      font-size: 15px; font-weight: 800; border: none; cursor: pointer;
+      font-family: var(--font); letter-spacing: 0.5px;
+    }
+    .qs-cancel {
+      width: 100%; height: 44px; border-radius: var(--radius);
+      background: rgba(255,255,255,0.1); color: var(--gray-300);
+      font-size: 14px; font-weight: 600; border: none; cursor: pointer;
+      font-family: var(--font);
+    }
+
+    /* Next game header update flash */
+    @keyframes headerFlash {
+      0%   { background: #0066CC; }
+      30%  { background: #FFD700; }
+      100% { background: var(--blue-nav); }
+    }
+    .header-flash { animation: headerFlash 0.8s ease-out; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============================================================
+       TOAST
+  ============================================================ -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Celebration overlay -->
+  <div class="celebration-overlay" id="celebration-overlay">
+    <div class="cel-backdrop" onclick="dismissCelebration()"></div>
+    <div class="cel-sheet" id="cel-sheet">
+      <div class="cel-handle"></div>
+      <div class="cel-emoji" id="cel-emoji">🏆</div>
+      <div class="cel-headline" id="cel-headline">YOUR TEAM WON!</div>
+      <div class="cel-score" id="cel-score"></div>
+      <div class="cel-divider"></div>
+      <div id="cel-next-block"></div>
+      <button class="cel-dismiss" onclick="dismissCelebration()">SEE UPDATED SCHEDULE →</button>
+    </div>
+  </div>
+
+  <!-- Quick result sheet (5-tap on NEXT GAME label to open) -->
+  <div class="quick-sheet-backdrop" id="qs-backdrop" onclick="closeQuickSheet()"></div>
+  <div class="quick-sheet" id="quick-sheet">
+    <div class="qs-handle"></div>
+    <div class="qs-title">⚡ ENTER RESULT</div>
+    <div class="qs-game-info" id="qs-game-info">DEL MAR WHITE vs ?</div>
+    <div class="qs-game-meta" id="qs-game-meta"></div>
+    <div class="qs-buttons" id="qs-buttons"></div>
+    <button class="qs-cancel" onclick="closeQuickSheet()">Cancel</button>
+  </div>
+
+  <!-- ============================================================
+       SCREEN 1: TOURNAMENT SELECTION
+  ============================================================ -->
+  <div class="screen active" id="screen-tournament">
+    <div class="hero">
+      <div class="app-logo">🏊</div>
+      <h1>NJO BRACKET TRACKER</h1>
+      <p>Water polo. Your team. Your schedule.</p>
+    </div>
+
+    <div class="section-label">📍 YOUR TOURNAMENT</div>
+
+    <div class="tournament-card featured" onclick="showScreen('screen-team-search')">
+      <div class="tc-header">⭐ THIS WEEKEND — LIVE NOW</div>
+      <div class="tc-body">
+        <div class="tc-name">2025 NJO Session 1</div>
+        <div class="tc-dates">July 19–22, 2025 · National Junior Olympics</div>
+        <div class="tc-meta">
+          <span>🏆 12 Divisions</span>
+          <span>👥 400+ Teams</span>
+        </div>
+      </div>
+      <div class="tc-arrow">
+        <div class="tc-location">📍 Orange County, CA</div>
+        <div class="tc-chevron">›</div>
+      </div>
+    </div>
+
+    <div class="section-label">UPCOMING</div>
+
+    <div class="tournament-card" style="opacity:0.6;pointer-events:none;">
+      <div class="tc-body">
+        <div class="tc-name">2025 NJO Session 2</div>
+        <div class="tc-dates">August 2–5, 2025</div>
+        <div class="tc-meta"><span>📍 Orange County, CA</span></div>
+      </div>
+    </div>
+
+    <div style="height:80px;"></div>
+  </div>
+
+  <!-- ============================================================
+       SCREEN 2: TEAM SEARCH
+  ============================================================ -->
+  <div class="screen" id="screen-team-search">
+    <div class="top-bar">
+      <button class="back-btn" onclick="showScreen('screen-tournament')">← NJO 2025</button>
+      <span class="title">FIND YOUR TEAM</span>
+      <div style="width:60px;"></div>
+    </div>
+
+    <div style="padding: 0 var(--margin); margin-top: 16px; margin-bottom: 4px; font-size: 13px; color: var(--gray-500);">2025 NJO Session 1 · 10U Boys Championship</div>
+
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" id="team-search-input" placeholder="Search team name..." value="Del Mar" oninput="filterTeams(this.value)" onkeyup="filterTeams(this.value)">
+    </div>
+
+    <div id="team-results" style="margin-top:12px; background:var(--white); border-radius:var(--radius); margin-left:var(--margin); margin-right:var(--margin); overflow:hidden;">
+      <!-- Populated by JS -->
+    </div>
+
+    <div style="height:80px;"></div>
+  </div>
+
+  <!-- ============================================================
+       SCREEN 3: HOME (NEXT GAME VIEW)
+  ============================================================ -->
+  <div class="screen" id="screen-home">
+
+    <!-- Sticky next game header -->
+    <div class="sticky-next" id="next-game-header">
+      <div class="next-label" onclick="handleHeaderTap()" style="cursor:default;user-select:none;"><span class="pulse"></span> NEXT GAME</div>
+      <div class="next-time" id="ng-time">2:10 PM</div>
+      <div class="next-opponent" id="ng-opp">vs 908 YELLOW A</div>
+      <div class="next-venue" id="ng-venue">📍 Capistrano Valley HS Pool 2</div>
+      <div class="next-countdown" id="ng-countdown">⏱ Loading...</div>
+      <div class="next-actions">
+        <button class="btn-directions" onclick="showToast('Opening Maps...')">📍 Directions</button>
+        <button class="btn-remind" onclick="showToast('Reminder set for 1:40 PM ✓')">🔔 Remind Me</button>
+      </div>
+    </div>
+
+    <!-- AFTER THIS GAME section -->
+    <div class="section-label">AFTER THIS GAME</div>
+
+    <div class="card" style="--card-padding: 12px; display:flex; flex-direction:column; gap:10px;" id="path-cards">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- TODAY'S SCHEDULE -->
+    <div class="section-label">TODAY'S GAMES</div>
+    <div class="card" id="todays-games">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Summary -->
+    <div style="height:12px;"></div>
+    <div class="day-summary" onclick="showScreen('screen-timeline')">
+      <div>
+        <div class="ds-label">Your Day Ends</div>
+        <div class="ds-range" id="day-range">3:00 PM – 8:00 PM</div>
+      </div>
+      <div class="ds-chevron">›</div>
+    </div>
+
+    <!-- View brackets -->
+    <div style="display:flex; gap:10px; margin: 12px var(--margin) 0;">
+      <button class="btn-full btn-primary" style="height:48px;font-size:14px;" onclick="showScreen('screen-bracket'); setBracketTab('focus')">🏆 View Bracket Path</button>
+    </div>
+
+    <div style="height:80px;"></div>
+  </div>
+
+  <!-- ============================================================
+       SCREEN 4: DAILY TIMELINE
+  ============================================================ -->
+  <div class="screen" id="screen-timeline">
+    <div class="top-bar">
+      <button class="back-btn" onclick="showScreen('screen-home')">← Schedule</button>
+      <span class="title">TIMELINE</span>
+      <div style="width:60px;"></div>
+    </div>
+
+    <div class="timeline-summary" id="timeline-summary">
+      <!-- Populated by JS -->
+    </div>
+
+    <div id="timeline-items" style="padding-top: 12px;">
+      <!-- Populated by JS -->
+    </div>
+
+    <div style="height:80px;"></div>
+  </div>
+
+  <!-- ============================================================
+       SCREEN 5: BRACKET VIEW
+  ============================================================ -->
+  <div class="screen" id="screen-bracket">
+    <div class="top-bar">
+      <button class="back-btn" onclick="showScreen('screen-home')">← Schedule</button>
+      <span class="title">BRACKET</span>
+      <div style="width:60px;"></div>
+    </div>
+
+    <div class="bracket-tabs">
+      <button class="btab active" id="btab-focus" onclick="setBracketTab('focus')">YOUR PATH</button>
+      <button class="btab" id="btab-full" onclick="setBracketTab('full')">FULL BRACKET</button>
+    </div>
+
+    <!-- Focus view -->
+    <div class="bracket-section active" id="bracket-focus">
+      <div style="padding: 14px var(--margin) 6px; font-size: 13px; color: var(--gray-500);">
+        <strong style="color:var(--black);">DEL MAR WHITE</strong> · 10U Boys Championship
+      </div>
+      <div id="bracket-path-steps">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- Full bracket view -->
+    <div class="bracket-section" id="bracket-full">
+      <div id="full-bracket-content">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <div style="height:80px;"></div>
+  </div>
+
+  <!-- ============================================================
+       SCREEN 6: GAME DETAIL
+  ============================================================ -->
+  <div class="screen" id="screen-game-detail">
+    <div class="top-bar">
+      <button class="back-btn" id="game-detail-back" onclick="goBackFromGame()">←</button>
+      <span class="title" id="game-detail-title">GAME DETAIL</span>
+      <div style="width:60px;"></div>
+    </div>
+
+    <div id="game-detail-content">
+      <!-- Populated by JS -->
+    </div>
+
+    <div style="height:80px;"></div>
+  </div>
+
+  <!-- ============================================================
+       SCREEN 7: ADMIN PANEL
+  ============================================================ -->
+  <div class="screen" id="screen-admin">
+    <div class="admin-header">
+      <span style="font-size:28px;">🔧</span>
+      <div>
+        <h1>ADMIN PANEL</h1>
+        <div style="font-size:12px;color:var(--gray-300);margin-top:2px;">Demo bracket simulator</div>
+      </div>
+    </div>
+
+    <div class="admin-section">
+      <h2>CURRENT STATE</h2>
+      <div class="admin-state-indicator" id="admin-state-display">
+        Loading...
+      </div>
+
+      <h2>ENTER GAME RESULTS</h2>
+      <div id="admin-game-list">
+        <!-- Populated by JS -->
+      </div>
+
+      <button class="btn-full btn-primary" style="margin-top:16px;" onclick="resetTournament()">🔄 Reset to Start of Day 1</button>
+      <button class="btn-full btn-secondary" style="margin-top:10px;" onclick="showScreen('screen-home')">← Back to App</button>
+    </div>
+  </div>
+
+  <!-- ============================================================
+       BOTTOM NAV (hidden on tournament/team-search/admin screens)
+  ============================================================ -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="nav-item active" id="nav-home" onclick="showScreen('screen-home')">
+      <span class="nav-icon">🏠</span>
+      <span>HOME</span>
+    </button>
+    <button class="nav-item" id="nav-bracket" onclick="showScreen('screen-bracket'); setBracketTab('focus')">
+      <span class="nav-icon">🏆</span>
+      <span>BRACKET</span>
+    </button>
+    <button class="nav-item" id="nav-timeline" onclick="showScreen('screen-timeline')">
+      <span class="nav-icon">📅</span>
+      <span>TIMELINE</span>
+    </button>
+    <button class="nav-item" id="nav-more" onclick="showScreen('screen-admin')">
+      <span class="nav-icon">⚙️</span>
+      <span>MORE</span>
+    </button>
+  </nav>
+
+</div>
+
+<script>
+/* ============================================================
+   DATA: Real 2025 NJO Session 1 - DEL MAR WHITE
+============================================================ */
+
+const TOURNAMENT = {
+  name: "2025 NJO SESSION 1",
+  fullName: "2025 National Junior Olympics Session 1",
+  dates: "July 19–22, 2025",
+  location: "Orange County, CA",
+  divisions: 12,
+  teams: 400
+};
+
+const MY_TEAM = "DEL MAR WHITE";
+
+// REAL DATA from 2025_NJO_Public_Sched_S1.xlsx
+// DEL MAR WHITE · 10U Boys Championship · Pool G · Seed 1 · Rank #7
+const GAMES_DATA = [
+  {
+    id: 3,
+    label: "Game 3",
+    round: "Pool Play · Group G",
+    type: "pool",
+    date: "2025-07-19",
+    dateLabel: "Sat Jul 19",
+    time: "07:30",
+    timeStr: "7:30 AM",
+    venue: "Capistrano Valley HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "CC UNITED C",
+    opponentSeed: "G3 · Rank #31",
+    status: "complete",  // will be updated from state
+    myScore: 19,
+    oppScore: 4,
+    result: "win",       // win / loss
+    winTo: 35,
+    loseTo: null,
+    winLabel: "Win Pool Play game #2",
+    loseLabel: "Pool play continues",
+    stake: "Pool play - record determines bracket seeding"
+  },
+  {
+    id: 35,
+    label: "Game 35",
+    round: "Pool Play · Group G",
+    type: "pool",
+    date: "2025-07-19",
+    dateLabel: "Sat Jul 19",
+    time: "14:10",
+    timeStr: "2:10 PM",
+    venue: "Capistrano Valley HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "908 YELLOW A",
+    opponentSeed: "G2 · Rank #18",
+    status: "next",
+    myScore: null,
+    oppScore: null,
+    result: null,
+    winTo: 62,
+    loseTo: 62,  // both paths lead to Day 2 round robin (different seeds)
+    winLabel: "Championship Group N · Day 2",
+    loseLabel: "Championship Group N · Day 2 (lower seed)",
+    stake: "Win = Pool G champion (top bracket seed). Lose = Pool G runner-up (lower seed)."
+  },
+  {
+    id: 62,
+    label: "Game 62",
+    round: "Championship Group N",
+    type: "roundrobin",
+    date: "2025-07-20",
+    dateLabel: "Sun Jul 20",
+    time: "07:30",
+    timeStr: "7:30 AM",
+    venue: "El Toro HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "GREENWICH AQUATICS",
+    opponentSeed: "Group N · Rank #19",
+    status: "locked",
+    myScore: 6,
+    oppScore: 8,
+    result: "loss",
+    winTo: 94,
+    loseTo: 94,
+    winLabel: "Continue Group N round robin",
+    loseLabel: "Continue Group N round robin",
+    stake: "Round robin - placement determines afternoon bracket"
+  },
+  {
+    id: 94,
+    label: "Game 94",
+    round: "Championship Group N",
+    type: "roundrobin",
+    date: "2025-07-20",
+    dateLabel: "Sun Jul 20",
+    time: "14:10",
+    timeStr: "2:10 PM",
+    venue: "El Toro HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "SOCAL BLACK A",
+    opponentSeed: "Group N · Rank #1",
+    status: "locked",
+    myScore: 7,
+    oppScore: 13,
+    result: "loss",
+    winTo: 110,
+    loseTo: 110,
+    winLabel: "Play-in game (evening)",
+    loseLabel: "Play-in game (evening)",
+    stake: "Group N placement determines which play-in bracket"
+  },
+  {
+    id: 110,
+    label: "Game 110",
+    round: "Play-In Game",
+    type: "playin",
+    date: "2025-07-20",
+    dateLabel: "Sun Jul 20",
+    time: "18:20",
+    timeStr: "6:20 PM",
+    venue: "El Toro HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "SHAQ",
+    opponentSeed: "Play-In",
+    status: "locked",
+    myScore: 7,
+    oppScore: 3,
+    result: "win",
+    winTo: 129,
+    loseTo: 133,
+    winLabel: "Bracket Round - 5 vs 9-12 placement",
+    loseLabel: "13th place bracket",
+    stake: "Win = 5-12 bracket. Lose = 13th place bracket."
+  },
+  {
+    id: 129,
+    label: "Game 129",
+    round: "5th–12th Bracket",
+    type: "bracket",
+    date: "2025-07-21",
+    dateLabel: "Mon Jul 21",
+    time: "10:30",
+    timeStr: "10:30 AM",
+    venue: "El Toro HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "SAN CLEMENTE RED A",
+    opponentSeed: "5th–12th Bracket",
+    status: "locked",
+    myScore: 9,
+    oppScore: 11,
+    result: "loss",
+    winTo: 145,
+    loseTo: 149,
+    winLabel: "5th–8th Semifinal",
+    loseLabel: "9th–12th Semifinal",
+    stake: "Win = 5th-8th place bracket. Lose = 9th-12th place bracket."
+  },
+  {
+    id: 149,
+    label: "Game 149",
+    round: "9th–12th Semifinal",
+    type: "bracket",
+    date: "2025-07-21",
+    dateLabel: "Mon Jul 21",
+    time: "14:40",
+    timeStr: "2:40 PM",
+    venue: "El Toro HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "VANGUARD BLUE",
+    opponentSeed: "9th–12th Bracket",
+    status: "locked",
+    myScore: 13,
+    oppScore: 4,
+    result: "win",
+    winTo: 182,
+    loseTo: 181,
+    winLabel: "9th Place Game",
+    loseLabel: "11th Place Game",
+    stake: "Win = 9th place game. Lose = 11th place game."
+  },
+  {
+    id: 182,
+    label: "Game 182",
+    round: "9th Place Game",
+    type: "bracket",
+    date: "2025-07-22",
+    dateLabel: "Tue Jul 22",
+    time: "07:00",
+    timeStr: "7:00 AM",
+    venue: "El Toro HS",
+    venuePool: "Pool 3",
+    myTeam: "DEL MAR WHITE",
+    opponent: "NORTH IRVINE BLACK A",
+    opponentSeed: "9th–12th Bracket",
+    status: "locked",
+    myScore: null,
+    oppScore: null,
+    result: null,
+    winTo: null,
+    loseTo: null,
+    winLabel: "Tournament ends — 9th Place 🏅",
+    loseLabel: "Tournament ends — 10th Place",
+    stake: "Win = 9th place at NJO 2025. Lose = 10th place."
+  },
+  // ── Alternate path games (reachable if different results set in admin) ──
+  {
+    id: 133,
+    label: "Game 133",
+    round: "13th–16th Bracket",
+    type: "bracket",
+    date: "2025-07-21",
+    dateLabel: "Mon Jul 21",
+    time: "11:20",
+    timeStr: "11:20 AM",
+    venue: "El Toro HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "908 BLUE B",
+    opponentSeed: "13th–16th Bracket",
+    status: "locked",
+    myScore: null,
+    oppScore: null,
+    result: null,
+    winTo: null,
+    loseTo: null,
+    winLabel: "13th Place Semifinal",
+    loseLabel: "15th Place game",
+    stake: "Alternate path: fell to 13th-place bracket after play-in loss."
+  },
+  {
+    id: 145,
+    label: "Game 145",
+    round: "5th–8th Semifinal",
+    type: "bracket",
+    date: "2025-07-21",
+    dateLabel: "Mon Jul 21",
+    time: "13:50",
+    timeStr: "1:50 PM",
+    venue: "El Toro HS",
+    venuePool: "Pool 2",
+    myTeam: "DEL MAR WHITE",
+    opponent: "COMMERCE BLACK A",
+    opponentSeed: "5th–8th Bracket",
+    status: "locked",
+    myScore: null,
+    oppScore: null,
+    result: null,
+    winTo: null,
+    loseTo: null,
+    winLabel: "5th Place game",
+    loseLabel: "7th Place game",
+    stake: "Alternate path: won the 5-12 bracket game to reach 5th-8th semifinal."
+  },
+  {
+    id: 181,
+    label: "Game 181",
+    round: "11th Place Game",
+    type: "bracket",
+    date: "2025-07-22",
+    dateLabel: "Tue Jul 22",
+    time: "09:30",
+    timeStr: "9:30 AM",
+    venue: "El Toro HS",
+    venuePool: "Pool 3",
+    myTeam: "DEL MAR WHITE",
+    opponent: "CC UNITED A",
+    opponentSeed: "9th–12th Bracket",
+    status: "locked",
+    myScore: null,
+    oppScore: null,
+    result: null,
+    winTo: null,
+    loseTo: null,
+    winLabel: "Tournament ends — 11th Place",
+    loseLabel: "Tournament ends — 12th Place",
+    stake: "Alternate path: lost 9th place semifinal, playing for 11th."
+  }
+];
+
+/* ============================================================
+   STATE MANAGEMENT
+============================================================ */
+
+// State: which games are complete and their results
+// 0 = Day 1 start (only pre-tournament), 1 = Game 3 done, etc.
+let STATE = {};
+
+function loadState() {
+  try {
+    const s = localStorage.getItem('wp-demo-state');
+    if (s) STATE = JSON.parse(s);
+  } catch(e) {}
+  // Default: Game 3 is complete (won), all others pending
+  if (!STATE.results) {
+    STATE.results = { 3: 'win' };
+  }
+}
+
+function saveState() {
+  localStorage.setItem('wp-demo-state', JSON.stringify(STATE));
+}
+
+function resetTournament() {
+  STATE = { results: { 3: 'win' } };
+  saveState();
+  renderAll();
+  showToast('🔄 Reset to start of Day 1');
+}
+
+// Get the status of a game given current results
+function getGameStatus(game) {
+  const res = STATE.results || {};
+
+  // Game 3 is always complete (it was the first game, pre-entered)
+  if (game.id === 3) return res[3] ? 'complete' : 'complete';
+
+  // Check if this game is reachable given the path
+  const reachable = isGameReachable(game.id);
+  if (!reachable) return 'unreachable';
+
+  if (res[game.id]) return 'complete';
+
+  // Is it the next game?
+  const nextId = getNextGameId();
+  if (game.id === nextId) return 'next';
+
+  return 'future';
+}
+
+function isGameReachable(gameId) {
+  const res = STATE.results || {};
+  // Game 3 always reachable
+  if (gameId === 3) return true;
+
+  // Build reachability from results
+  const reachable = new Set([3]);
+
+  for (const g of GAMES_DATA) {
+    if (!reachable.has(g.id)) continue;
+    const result = res[g.id];
+    if (!result) continue; // Not complete
+
+    if (result === 'win' && g.winTo) reachable.add(g.winTo);
+    if (result === 'loss' && g.loseTo) reachable.add(g.loseTo);
+  }
+
+  return reachable.has(gameId);
+}
+
+function getNextGameId() {
+  const res = STATE.results || {};
+  // Find the first reachable game that doesn't have a result
+  for (const g of GAMES_DATA) {
+    if (isGameReachable(g.id) && !res[g.id]) {
+      return g.id;
+    }
+  }
+  return null;
+}
+
+function getGameResult(gameId) {
+  return (STATE.results || {})[gameId] || null;
+}
+
+function getNextGame() {
+  const nextId = getNextGameId();
+  return GAMES_DATA.find(g => g.id === nextId) || null;
+}
+
+function getReachableGames() {
+  const res = STATE.results || {};
+  return GAMES_DATA.filter(g => isGameReachable(g.id));
+}
+
+/* ============================================================
+   SCREEN NAVIGATION
+============================================================ */
+
+let previousScreen = null;
+let gameDetailFromScreen = null;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+
+  const bottomNav = document.getElementById('bottom-nav');
+  const hideNavScreens = ['screen-tournament', 'screen-team-search', 'screen-admin'];
+  bottomNav.style.display = hideNavScreens.includes(id) ? 'none' : 'flex';
+
+  // Update nav active states
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const navMap = {
+    'screen-home': 'nav-home',
+    'screen-bracket': 'nav-bracket',
+    'screen-timeline': 'nav-timeline',
+    'screen-admin': 'nav-more'
+  };
+  if (navMap[id]) document.getElementById(navMap[id])?.classList.add('active');
+
+  previousScreen = id;
+
+  // Render screen-specific content
+  if (id === 'screen-home') renderHome();
+  if (id === 'screen-timeline') renderTimeline();
+  if (id === 'screen-bracket') renderBracket();
+  if (id === 'screen-admin') renderAdmin();
+}
+
+function showGameDetail(gameId, fromScreen) {
+  gameDetailFromScreen = fromScreen || previousScreen || 'screen-home';
+  const game = GAMES_DATA.find(g => g.id === gameId);
+  if (!game) return;
+  renderGameDetail(game);
+  showScreen('screen-game-detail');
+  document.getElementById('game-detail-title').textContent = game.label.toUpperCase();
+}
+
+function goBackFromGame() {
+  showScreen(gameDetailFromScreen || 'screen-home');
+}
+
+/* ============================================================
+   TEAM SEARCH
+============================================================ */
+
+const ALL_TEAMS = [
+  { name: "DEL MAR WHITE", div: "10U Boys Championship", pool: "G", seed: 1 },
+  { name: "DEL MAR BLUE",  div: "10U Boys Championship", pool: "E", seed: 1 },
+  { name: "DEL MAR BLACK", div: "12U Boys Classic",     pool: "D", seed: 2 },
+  { name: "SOCAL BLACK A", div: "10U Boys Championship", pool: "B", seed: 1 },
+  { name: "PATRIOT NAVY",  div: "10U Boys Championship", pool: "A", seed: 1 },
+];
+
+function filterTeams(query) {
+  const container = document.getElementById('team-results');
+  const q = query.toLowerCase().trim();
+  const results = q.length >= 2
+    ? ALL_TEAMS.filter(t => t.name.toLowerCase().includes(q) || t.div.toLowerCase().includes(q))
+    : ALL_TEAMS;
+
+  container.innerHTML = results.map(t => `
+    <div class="team-result" onclick="selectTeam('${t.name}')">
+      <div class="tr-info">
+        <div class="tr-name">${t.name}</div>
+        <div class="tr-div">${t.div} · Pool ${t.pool} · Seed ${t.seed}</div>
+      </div>
+      ${t.name === 'DEL MAR WHITE' ? '<div class="tr-badge">MY TEAM</div>' : '<div class="tr-chevron">›</div>'}
+    </div>
+  `).join('');
+}
+
+function selectTeam(name) {
+  if (name === 'DEL MAR WHITE') {
+    showToast('✓ Following DEL MAR WHITE');
+    setTimeout(() => {
+      showScreen('screen-home');
+      renderHome();
+    }, 400);
+  } else {
+    showToast('Select DEL MAR WHITE for the full demo');
+  }
+}
+
+/* ============================================================
+   COUNTDOWN TIMER
+============================================================ */
+
+let countdownInterval = null;
+
+function startCountdown() {
+  if (countdownInterval) clearInterval(countdownInterval);
+
+  function update() {
+    const el = document.getElementById('ng-countdown');
+    if (!el) return;
+    const next = getNextGame();
+    if (!next) { el.textContent = '🏁 Tournament complete'; return; }
+
+    // Parse game time against today's date context
+    // For demo: show a static countdown relative to game time
+    const [h, m] = next.time.split(':').map(Number);
+    const gameDate = new Date(next.date + 'T' + next.time + ':00');
+    const now = new Date();
+
+    // For demo purposes: use current real clock but compare to game time today
+    const demoNow = new Date();
+    const diff = gameDate - demoNow;
+
+    if (diff <= 0) {
+      el.textContent = '▶ GAME IN PROGRESS';
+      return;
+    }
+
+    const totalMin = Math.floor(diff / 60000);
+    const hours = Math.floor(totalMin / 60);
+    const mins = totalMin % 60;
+
+    if (hours > 24) {
+      const days = Math.floor(hours / 24);
+      el.textContent = `⏱ In ${days} day${days > 1 ? 's' : ''}`;
+    } else if (hours > 0) {
+      el.textContent = `⏱ In ${hours}h ${mins}m`;
+    } else {
+      el.textContent = `⏱ In ${mins} minutes`;
+    }
+  }
+
+  update();
+  countdownInterval = setInterval(update, 30000);
+}
+
+/* ============================================================
+   RENDER: HOME SCREEN
+============================================================ */
+
+function renderHome() {
+  const next = getNextGame();
+  const reachable = getReachableGames();
+  const res = STATE.results || {};
+
+  // Update next game header
+  if (next) {
+    document.getElementById('ng-time').textContent = next.timeStr;
+    document.getElementById('ng-opp').textContent = `vs ${next.opponent}`;
+    document.getElementById('ng-venue').textContent = `📍 ${next.venue} ${next.venuePool}`;
+    document.getElementById('ng-countdown').textContent = '⏱ Loading...';
+    startCountdown();
+  } else {
+    document.getElementById('ng-time').textContent = 'ALL DONE!';
+    document.getElementById('ng-opp').textContent = 'Tournament complete';
+    document.getElementById('ng-venue').textContent = '🏅 Great tournament!';
+    document.getElementById('ng-countdown').textContent = '🎉 Season finished';
+  }
+
+  // Path cards (win/loss from next game)
+  const pathContainer = document.getElementById('path-cards');
+  if (next) {
+    pathContainer.innerHTML = `
+      <div class="path-card win" onclick="showBracketPath('win')">
+        <div class="path-icon">✅</div>
+        <div class="path-info">
+          <div class="path-label">IF YOU WIN</div>
+          <div class="path-result">${next.winLabel}</div>
+          <div class="path-details">${getWinNextLabel(next)}</div>
+        </div>
+        <div class="path-chevron">›</div>
+      </div>
+      <div class="path-card loss" onclick="showBracketPath('loss')">
+        <div class="path-icon">❌</div>
+        <div class="path-info">
+          <div class="path-label">IF YOU LOSE</div>
+          <div class="path-result">${next.loseLabel}</div>
+          <div class="path-details">${getLossNextLabel(next)}</div>
+        </div>
+        <div class="path-chevron">›</div>
+      </div>
+    `;
+  } else {
+    pathContainer.innerHTML = `<div style="padding:8px;font-size:15px;color:var(--gray-500);">Season complete!</div>`;
+  }
+
+  // Today's games — show games on same date as next game (or last game if done)
+  const focusDate = next ? next.date : (reachable.length > 0 ? reachable[reachable.length-1].date : '2025-07-19');
+  const todayGames = reachable.filter(g => g.date === focusDate);
+  const todayEl = document.getElementById('todays-games');
+  todayEl.innerHTML = todayGames.map(g => {
+    const status = getGameStatus(g);
+    const result = getGameResult(g.id);
+    let statusClass = '';
+    let icon = '•';
+    let scoreStr = '';
+    if (result === 'win') { statusClass = 'win'; icon = '✓'; scoreStr = `${g.myScore}–${g.oppScore}`; }
+    else if (result === 'loss') { statusClass = 'loss'; icon = '✗'; scoreStr = `${g.myScore}–${g.oppScore}`; }
+    else if (status === 'next') { statusClass = 'next'; icon = '▶'; scoreStr = '—'; }
+    else { statusClass = 'future'; icon = '○'; scoreStr = 'TBD'; }
+
+    return `
+      <div class="game-row" onclick="showGameDetail(${g.id}, 'screen-home')">
+        <div class="gr-status ${statusClass}">${icon}</div>
+        <div class="gr-body">
+          <div class="gr-time">${g.timeStr} · ${g.round}</div>
+          <div class="gr-opp">vs ${g.opponent}</div>
+        </div>
+        <div class="gr-score ${scoreStr === 'TBD' ? 'tbd' : statusClass}">${scoreStr}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Day range
+  const dayGames = reachable.filter(g => g.date === focusDate);
+  if (dayGames.length > 0) {
+    const times = dayGames.map(g => g.timeStr);
+    const last = times[times.length - 1];
+    document.getElementById('day-range').textContent = `${times[0]} – ~${last}`;
+  }
+}
+
+function getWinNextLabel(game) {
+  if (!game.winTo) return 'See full path';
+  const nextGame = GAMES_DATA.find(g => g.id === game.winTo);
+  if (!nextGame) return 'See full path';
+  return `${nextGame.dateLabel} · ${nextGame.timeStr}`;
+}
+
+function getLossNextLabel(game) {
+  if (!game.loseTo) return 'See full path';
+  const nextGame = GAMES_DATA.find(g => g.id === game.loseTo);
+  if (!nextGame) return 'See full path';
+  return `${nextGame.dateLabel} · ${nextGame.timeStr}`;
+}
+
+function showBracketPath(direction) {
+  showScreen('screen-bracket');
+  setBracketTab('focus');
+}
+
+/* ============================================================
+   RENDER: TIMELINE
+============================================================ */
+
+function renderTimeline() {
+  const reachable = getReachableGames();
+  const res = STATE.results || {};
+  const next = getNextGame();
+
+  // Group by date
+  const byDate = {};
+  reachable.forEach(g => {
+    if (!byDate[g.date]) byDate[g.date] = [];
+    byDate[g.date].push(g);
+  });
+
+  // Summary
+  const summaryEl = document.getElementById('timeline-summary');
+  const allDates = Object.keys(byDate).sort();
+  const totalGames = reachable.length;
+  const won = reachable.filter(g => res[g.id] === 'win').length;
+  const lost = reachable.filter(g => res[g.id] === 'loss').length;
+  const remaining = totalGames - won - lost;
+
+  const focusDate = next ? next.date : allDates[allDates.length - 1];
+  const dateLabel = next ? next.dateLabel.toUpperCase() : 'COMPLETE';
+
+  summaryEl.innerHTML = `
+    <div class="ts-date">DEL MAR WHITE · ${dateLabel}</div>
+    <div class="ts-headline">Your Tournament Schedule</div>
+    <div class="ts-stats">
+      <div class="ts-stat"><strong style="color:#4FC3F7">${totalGames}</strong> Total Games</div>
+      <div class="ts-stat"><strong style="color:var(--green)">${won}</strong> Wins</div>
+      <div class="ts-stat"><strong style="color:var(--red)">${lost}</strong> Losses</div>
+      <div class="ts-stat"><strong style="color:var(--gray-300)">${remaining}</strong> Remaining</div>
+    </div>
+  `;
+
+  // Timeline items
+  const container = document.getElementById('timeline-items');
+  let html = '';
+
+  allDates.sort().forEach((date, di) => {
+    const dateGames = byDate[date].sort((a, b) => a.time.localeCompare(b.time));
+
+    // Date header
+    html += `
+      <div style="padding: 16px var(--margin) 4px; font-size:12px; font-weight:800; letter-spacing:1px; text-transform:uppercase; color:var(--gray-700);">
+        ${dateGames[0].dateLabel.toUpperCase()}
+      </div>
+    `;
+
+    dateGames.forEach((g, i) => {
+      const result = res[g.id];
+      const status = getGameStatus(g);
+      let dotClass = 'future';
+      let typeClass = 'future';
+      let statusText = g.round;
+
+      if (result === 'win') { dotClass = 'win'; typeClass = 'win'; statusText = 'WON'; }
+      else if (result === 'loss') { dotClass = 'loss'; typeClass = 'loss'; statusText = 'LOST'; }
+      else if (status === 'next') { dotClass = 'next'; typeClass = 'next'; statusText = 'NEXT GAME'; }
+
+      let scoreHtml = '';
+      if (result) {
+        scoreHtml = `<div class="tic-score ${typeClass}">
+          DEL MAR WHITE ${g.myScore} · ${g.opponent} ${g.oppScore}
+        </div>`;
+      }
+
+      let condHtml = '';
+      if (status === 'future' && i > 0) {
+        condHtml = `<div class="tic-condition">⚡ Depends on earlier results</div>`;
+      }
+
+      html += `
+        <div class="timeline-item" onclick="showGameDetail(${g.id}, 'screen-timeline')">
+          <div class="ti-left">
+            <div class="ti-time">${g.timeStr.split(' ')[0]}</div>
+            <div class="ti-date-label">${g.timeStr.includes('AM') ? 'AM' : 'PM'}</div>
+          </div>
+          <div class="ti-track">
+            <div class="ti-dot ${dotClass}"></div>
+          </div>
+          <div class="ti-content">
+            <div class="tic-card ${status === 'next' ? 'next-card' : ''}">
+              <div class="tic-type ${typeClass}">${statusText}</div>
+              <div class="tic-opp">vs ${g.opponent}</div>
+              <div class="tic-venue">📍 ${g.venue} ${g.venuePool}</div>
+              ${scoreHtml}
+              ${condHtml}
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Break between games (not after last)
+      if (i < dateGames.length - 1) {
+        const next = dateGames[i + 1];
+        // calc break
+        const t1Parts = g.time.split(':').map(Number);
+        const t2Parts = next.time.split(':').map(Number);
+        const t1min = t1Parts[0] * 60 + t1Parts[1] + 50; // ~50min game
+        const t2min = t2Parts[0] * 60 + t2Parts[1];
+        const breakMin = t2min - t1min;
+        if (breakMin > 0) {
+          const bh = Math.floor(breakMin / 60);
+          const bm = breakMin % 60;
+          const breakStr = bh > 0 ? `${bh}h ${bm}m break` : `${bm}min break`;
+          html += `
+            <div class="timeline-item">
+              <div class="ti-left"></div>
+              <div class="ti-track" style="background:var(--gray-100);"></div>
+              <div class="ti-content" style="padding-top:0;padding-bottom:0;">
+                <div class="break-row">┄┄ ${breakStr} ┄┄</div>
+              </div>
+            </div>
+          `;
+        }
+      }
+    });
+  });
+
+  container.innerHTML = html;
+}
+
+/* ============================================================
+   RENDER: BRACKET
+============================================================ */
+
+function setBracketTab(tab) {
+  document.querySelectorAll('.btab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.bracket-section').forEach(s => s.classList.remove('active'));
+  document.getElementById(`btab-${tab}`).classList.add('active');
+  document.getElementById(`bracket-${tab}`).classList.add('active');
+}
+
+function renderBracket() {
+  renderFocusBracket();
+  renderFullBracket();
+}
+
+function renderFocusBracket() {
+  const container = document.getElementById('bracket-path-steps');
+  const res = STATE.results || {};
+  const reachable = getReachableGames();
+  let html = '';
+
+  reachable.forEach((g, i) => {
+    const result = res[g.id];
+    const status = getGameStatus(g);
+
+    let trackClass = 'neutral';
+    let dotClass = 'future';
+    let cardClass = '';
+    let roundClass = 'future';
+    let roundText = g.round;
+    let scoreHtml = '';
+
+    if (result === 'win') {
+      trackClass = 'win'; dotClass = 'win'; cardClass = 'complete-win';
+      roundClass = 'win'; roundText = '✓ WON · ' + g.round;
+      scoreHtml = `<div class="psc-score win">DEL MAR WHITE ${g.myScore}–${g.oppScore} ${g.opponent}</div>`;
+    } else if (result === 'loss') {
+      trackClass = 'loss'; dotClass = 'loss'; cardClass = 'complete-loss';
+      roundClass = 'loss'; roundText = '✗ LOST · ' + g.round;
+      scoreHtml = `<div class="psc-score loss">DEL MAR WHITE ${g.myScore}–${g.oppScore} ${g.opponent}</div>`;
+    } else if (status === 'next') {
+      trackClass = 'win'; dotClass = 'current'; cardClass = 'current-game';
+      roundClass = 'current'; roundText = '▶ NEXT · ' + g.round;
+    }
+
+    const isLast = i === reachable.length - 1;
+
+    html += `
+      <div class="path-step" onclick="showGameDetail(${g.id}, 'screen-bracket')">
+        <div class="ps-track ${trackClass}" style="${isLast ? 'background:transparent;' : ''}">
+          <div class="ps-node ${dotClass}"></div>
+        </div>
+        <div class="ps-content">
+          <div class="psc-card ${cardClass}">
+            <div class="psc-round ${roundClass}">${roundText}</div>
+            <div class="psc-matchup">vs ${g.opponent}</div>
+            <div class="psc-info">${g.dateLabel} · ${g.timeStr} · ${g.venue} ${g.venuePool}</div>
+            ${scoreHtml}
+          </div>
+        </div>
+      </div>
+    `;
+
+    // If this is the next game, show win/loss branches
+    if (status === 'next' && !isLast) {
+      html += `
+        <div style="margin: 4px var(--margin) 8px calc(var(--margin) + 38px); display:flex; gap:16px;">
+          <div style="font-size:11px; font-weight:700; color:var(--green); letter-spacing:0.5px;">▲ WIN → ${g.winLabel}</div>
+        </div>
+      `;
+    }
+  });
+
+  // If there are future conditional games, show them
+  const nextGame = getNextGame();
+  if (nextGame) {
+    // Show what happens after next game
+    const winNext = GAMES_DATA.find(g => g.id === nextGame.winTo);
+    const lossNext = GAMES_DATA.find(g => g.id === nextGame.loseTo);
+    if (winNext && winNext.id !== lossNext?.id) {
+      html += `
+        <div style="padding: 16px var(--margin);">
+          <div style="font-size:12px; font-weight:700; letter-spacing:0.8px; text-transform:uppercase; color:var(--gray-500); margin-bottom:8px;">WHAT HAPPENS NEXT</div>
+          <div style="background:var(--green-bg); border-radius:var(--radius); padding:12px 14px; margin-bottom:8px; border-left:3px solid var(--green);">
+            <div style="font-size:11px;font-weight:700;color:var(--green);letter-spacing:1px;text-transform:uppercase;">IF YOU WIN</div>
+            <div style="font-size:15px;font-weight:800;margin-top:4px;">${winNext.round}</div>
+            <div style="font-size:13px;color:var(--gray-500);margin-top:2px;">${winNext.dateLabel} · ${winNext.timeStr}</div>
+          </div>
+          ${lossNext && lossNext.id !== winNext.id ? `
+          <div style="background:var(--red-bg); border-radius:var(--radius); padding:12px 14px; border-left:3px solid var(--red);">
+            <div style="font-size:11px;font-weight:700;color:var(--red);letter-spacing:1px;text-transform:uppercase;">IF YOU LOSE</div>
+            <div style="font-size:15px;font-weight:800;margin-top:4px;">${lossNext.round}</div>
+            <div style="font-size:13px;color:var(--gray-500);margin-top:2px;">${lossNext.dateLabel} · ${lossNext.timeStr}</div>
+          </div>` : ''}
+        </div>
+      `;
+    }
+  }
+
+  container.innerHTML = html || '<div style="padding:20px;color:var(--gray-500);text-align:center;">No games found</div>';
+}
+
+function renderFullBracket() {
+  const res = STATE.results || {};
+  const container = document.getElementById('full-bracket-content');
+
+  // Group reachable games by round type
+  const reachable = getReachableGames();
+
+  // Show all games grouped by date and type
+  const groups = [
+    { label: 'SATURDAY · POOL PLAY', games: reachable.filter(g => g.type === 'pool') },
+    { label: 'SUNDAY · ROUND ROBIN', games: reachable.filter(g => g.type === 'roundrobin') },
+    { label: 'SUNDAY · PLAY-IN', games: reachable.filter(g => g.type === 'playin') },
+    { label: 'MONDAY · BRACKET GAMES', games: reachable.filter(g => g.type === 'bracket') },
+  ].filter(g => g.games.length > 0);
+
+  let html = '';
+  groups.forEach(group => {
+    html += `<div class="round-header">${group.label}</div>`;
+    group.games.forEach(g => {
+      const result = res[g.id];
+      const status = getGameStatus(g);
+      const isMyGame = true;
+
+      let myScore = result ? g.myScore : '—';
+      let oppScore = result ? g.oppScore : '—';
+      let myScoreClass = result === 'win' ? 'winner' : result === 'loss' ? 'loser' : 'future';
+      let oppScoreClass = result === 'win' ? 'loser' : result === 'loss' ? 'winner' : 'future';
+
+      html += `
+        <div class="bracket-game my-game" onclick="showGameDetail(${g.id}, 'screen-bracket')">
+          <div class="bg-header">${status === 'next' ? '▶ NEXT GAME' : result ? (result === 'win' ? '✓ WIN' : '✗ LOSS') : g.dateLabel + ' · ' + g.timeStr}</div>
+          <div class="bg-body">
+            <div class="bg-meta">${g.label} · ${g.round} · ${g.venue} ${g.venuePool}</div>
+            <div class="bg-teams">
+              <div class="bg-team">
+                <div class="bg-team-name"><div class="my-dot"></div> ${g.myTeam}</div>
+                <div class="bg-score ${myScoreClass}">${myScore}</div>
+              </div>
+              <div class="bg-team">
+                <div class="bg-team-name">${g.opponent}</div>
+                <div class="bg-score ${oppScoreClass}">${oppScore}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+  });
+
+  container.innerHTML = html;
+}
+
+/* ============================================================
+   RENDER: GAME DETAIL
+============================================================ */
+
+function renderGameDetail(game) {
+  const result = getGameResult(game.id);
+  const status = getGameStatus(game);
+  const res = STATE.results || {};
+
+  let headerBg = 'var(--blue-nav)';
+  if (result === 'win') headerBg = 'var(--green)';
+  if (result === 'loss') headerBg = '#8B0000';
+
+  let myScoreHtml = result ? `<div class="sb-score ${result === 'win' ? 'winner' : 'loser'}">${game.myScore}</div>` : `<div class="sb-score tbd">–</div>`;
+  let oppScoreHtml = result ? `<div class="sb-score ${result === 'win' ? 'loser' : 'winner'}">${game.oppScore}</div>` : `<div class="sb-score tbd">–</div>`;
+
+  let resultBannerHtml = '';
+  if (result === 'win') {
+    resultBannerHtml = `<div class="result-banner win">🏆 YOUR TEAM WON!</div>`;
+  } else if (result === 'loss') {
+    resultBannerHtml = `<div class="result-banner loss">❌ TOUGH LOSS · Keep going!</div>`;
+  } else if (status === 'next') {
+    resultBannerHtml = `<div class="result-banner upcoming">▶ NEXT GAME · ${game.timeStr}</div>`;
+  }
+
+  // Stakes — what happens after
+  const winNext = game.winTo ? GAMES_DATA.find(g => g.id === game.winTo) : null;
+  const lossNext = game.loseTo ? GAMES_DATA.find(g => g.id === game.loseTo) : null;
+
+  const html = `
+    <div class="game-detail-header" style="background:${headerBg}">
+      <div class="gdh-round">${game.round}</div>
+      <div class="gdh-gnum">${game.label}</div>
+      <div class="gdh-time">${game.dateLabel} · ${game.timeStr}</div>
+      ${status === 'next' ? '<div class="gdh-countdown" id="detail-countdown">⏱ Loading...</div>' : ''}
+    </div>
+
+    <div style="height:12px;"></div>
+
+    <div class="scoreboard">
+      <div class="sb-team my-team">
+        <div class="sb-dot my"></div>
+        <div class="sb-name">
+          <div class="sb-team-label">YOUR TEAM</div>
+          <div class="sb-team-name">${game.myTeam}</div>
+        </div>
+        ${myScoreHtml}
+      </div>
+      <div class="sb-team">
+        <div class="sb-dot opp"></div>
+        <div class="sb-name">
+          <div class="sb-team-label">OPPONENT · ${game.opponentSeed}</div>
+          <div class="sb-team-name">${game.opponent}</div>
+        </div>
+        ${oppScoreHtml}
+      </div>
+    </div>
+
+    ${resultBannerHtml}
+
+    <div class="section-label">VENUE</div>
+    <div class="venue-card">
+      <div class="vc-header">
+        <div class="vc-label">LOCATION</div>
+        <div class="vc-name">${game.venue} · ${game.venuePool}</div>
+        <div class="vc-address">Orange County, CA · 2025 NJO Session 1</div>
+      </div>
+      <div class="vc-actions">
+        <button class="btn-full btn-primary" onclick="showToast('Opening Maps...')">📍 Get Directions</button>
+        <button class="btn-full btn-secondary" onclick="showToast('Added to calendar ✓')">📅 Add to Calendar</button>
+      </div>
+    </div>
+
+    <div class="section-label">WHAT'S AT STAKE</div>
+    <div class="stakes-card">
+      <div class="stakes-row">
+        <div class="stakes-icon">📋</div>
+        <div class="stakes-text">${game.stake}</div>
+      </div>
+      ${winNext ? `
+      <div class="stakes-row">
+        <div class="stakes-icon">✅</div>
+        <div class="stakes-text"><strong>If you win:</strong> ${game.winLabel}<br><span style="color:var(--gray-500);">${winNext.dateLabel} · ${winNext.timeStr} · ${winNext.venue} ${winNext.venuePool}</span></div>
+      </div>` : ''}
+      ${lossNext && lossNext.id !== winNext?.id ? `
+      <div class="stakes-row">
+        <div class="stakes-icon">❌</div>
+        <div class="stakes-text"><strong>If you lose:</strong> ${game.loseLabel}<br><span style="color:var(--gray-500);">${lossNext.dateLabel} · ${lossNext.timeStr} · ${lossNext.venue} ${lossNext.venuePool}</span></div>
+      </div>` : ''}
+    </div>
+
+    <div style="height:12px;"></div>
+  `;
+
+  document.getElementById('game-detail-content').innerHTML = html;
+
+  // Start countdown if it's the next game
+  if (status === 'next') {
+    setTimeout(() => {
+      const el = document.getElementById('detail-countdown');
+      if (el) {
+        const [h, m] = game.time.split(':').map(Number);
+        const gameDate = new Date(game.date + 'T' + game.time + ':00');
+        const diff = gameDate - new Date();
+        if (diff > 0) {
+          const totalMin = Math.floor(diff / 60000);
+          const hours = Math.floor(totalMin / 60);
+          const mins = totalMin % 60;
+          el.textContent = hours > 0 ? `⏱ In ${hours}h ${mins}m` : `⏱ In ${mins} minutes`;
+        }
+      }
+    }, 100);
+  }
+}
+
+/* ============================================================
+   RENDER: ADMIN
+============================================================ */
+
+function renderAdmin() {
+  const res = STATE.results || {};
+  const nextId = getNextGameId();
+  const reachable = getReachableGames();
+
+  // State display
+  const completed = reachable.filter(g => res[g.id]).length;
+  const total = GAMES_DATA.length;
+  const nextGame = getNextGame();
+  document.getElementById('admin-state-display').innerHTML = `
+    <strong>${completed}</strong> games recorded · ${total - completed} remaining<br>
+    Next game: <strong>${nextGame ? nextGame.label + ' vs ' + nextGame.opponent : 'Tournament complete!'}</strong>
+  `;
+
+  // Game list - show reachable incomplete games first, then all
+  const adminGames = GAMES_DATA;
+  let html = '';
+  adminGames.forEach(g => {
+    const result = res[g.id];
+    const isReachable = isGameReachable(g.id);
+
+    let statusTag = '';
+    if (result === 'win') statusTag = `<span style="color:var(--green);font-weight:700;">✓ WIN ${g.myScore}-${g.oppScore}</span>`;
+    else if (result === 'loss') statusTag = `<span style="color:var(--red);font-weight:700;">✗ LOSS ${g.myScore}-${g.oppScore}</span>`;
+    else if (!isReachable) statusTag = `<span style="color:var(--gray-500);">not reached</span>`;
+    else if (g.id === nextId) statusTag = `<span style="color:var(--blue);font-weight:700;">▶ NEXT</span>`;
+    else statusTag = `<span style="color:var(--gray-300);">upcoming</span>`;
+
+    html += `
+      <div class="admin-game-card">
+        <div class="agc-meta">${g.label} · ${g.dateLabel} ${g.timeStr} · ${statusTag}</div>
+        <div class="agc-matchup">DEL MAR WHITE vs ${g.opponent}</div>
+        <div class="agc-buttons">
+          <button class="agc-btn win-btn" onclick="adminSetResult(${g.id}, 'win')"
+            ${!isReachable || result === 'win' ? 'disabled' : ''}>
+            ✓ WIN ${g.myScore ? g.myScore + '-' + g.oppScore : ''}
+          </button>
+          <button class="agc-btn loss-btn" onclick="adminSetResult(${g.id}, 'loss')"
+            ${!isReachable || result === 'loss' ? 'disabled' : ''}>
+            ✗ LOSS ${g.myScore && g.oppScore ? g.oppScore + '-' + g.myScore : ''}
+          </button>
+          ${result ? `<button class="agc-btn reset-btn" onclick="adminClearResult(${g.id})">Clear</button>` : ''}
+        </div>
+      </div>
+    `;
+  });
+
+  document.getElementById('admin-game-list').innerHTML = html;
+}
+
+function adminSetResult(gameId, result) {
+  const game = GAMES_DATA.find(g => g.id === gameId);
+  if (!game) return;
+
+  // Clear any results after this game in the path
+  clearResultsAfter(gameId);
+
+  if (!STATE.results) STATE.results = {};
+  STATE.results[gameId] = result;
+  saveState();
+
+  // Close the quick sheet if it was open
+  closeQuickSheet();
+
+  // Show celebration overlay
+  showCelebration(game, result);
+
+  renderAdmin();
+}
+
+function adminClearResult(gameId) {
+  clearResultsAfter(gameId);
+  delete STATE.results[gameId];
+  saveState();
+  renderAdmin();
+  renderAll();
+  showToast('Result cleared');
+}
+
+function clearResultsAfter(gameId) {
+  // Find all games that come after this game and clear them
+  const gamesToClear = new Set();
+
+  function markClear(id) {
+    const g = GAMES_DATA.find(x => x.id === id);
+    if (!g) return;
+    gamesToClear.add(id);
+    if (g.winTo) markClear(g.winTo);
+    if (g.loseTo && g.loseTo !== g.winTo) markClear(g.loseTo);
+  }
+
+  const g = GAMES_DATA.find(x => x.id === gameId);
+  if (g) {
+    if (g.winTo) markClear(g.winTo);
+    if (g.loseTo && g.loseTo !== g.winTo) markClear(g.loseTo);
+  }
+
+  gamesToClear.forEach(id => {
+    if (STATE.results) delete STATE.results[id];
+  });
+}
+
+function renderAll() {
+  const active = document.querySelector('.screen.active');
+  if (!active) return;
+  const id = active.id;
+  if (id === 'screen-home') renderHome();
+  if (id === 'screen-timeline') renderTimeline();
+  if (id === 'screen-bracket') renderBracket();
+  if (id === 'screen-admin') renderAdmin();
+}
+
+/* ============================================================
+   CELEBRATION OVERLAY
+============================================================ */
+
+function showCelebration(game, result) {
+  const overlay  = document.getElementById('celebration-overlay');
+  const sheet    = document.getElementById('cel-sheet');
+  const emoji    = document.getElementById('cel-emoji');
+  const headline = document.getElementById('cel-headline');
+  const score    = document.getElementById('cel-score');
+  const nextBlock= document.getElementById('cel-next-block');
+
+  const isWin = result === 'win';
+  sheet.className = 'cel-sheet ' + (isWin ? 'win' : 'loss');
+
+  // Emoji
+  emoji.textContent = isWin ? '🏆' : '💪';
+
+  // Headline
+  headline.textContent = isWin ? 'YOUR TEAM WON!' : 'TOUGH GAME.';
+
+  // Score
+  if (game.myScore != null && game.oppScore != null) {
+    if (isWin) {
+      score.textContent = `DEL MAR WHITE ${game.myScore}  ·  ${game.opponent} ${game.oppScore}`;
+    } else {
+      score.textContent = `${game.opponent} ${game.oppScore}  ·  DEL MAR WHITE ${game.myScore}`;
+    }
+  } else {
+    score.textContent = isWin ? 'DEL MAR WHITE advances!' : 'DEL MAR WHITE eliminated from this bracket.';
+  }
+
+  // Next game block
+  const nextId = isWin ? game.winTo : game.loseTo;
+  const nextGame = nextId ? GAMES_DATA.find(g => g.id === nextId) : null;
+
+  if (nextGame) {
+    nextBlock.innerHTML = `
+      <div class="cel-next-label">${isWin ? 'NEXT GAME' : 'YOUR PATH CONTINUES'}</div>
+      <div class="cel-next-time">${nextGame.timeStr}</div>
+      <div class="cel-next-opp">vs ${nextGame.opponent}</div>
+      <div class="cel-next-venue">📍 ${nextGame.venue} ${nextGame.venuePool} · ${nextGame.dateLabel}</div>
+    `;
+  } else {
+    const finalMsg = isWin
+      ? `🥇 TOURNAMENT CHAMPION!<br>You've reached the top!`
+      : `Tournament ends here.<br>${game.loseLabel}`;
+    nextBlock.innerHTML = `<div class="cel-no-next">${finalMsg}</div>`;
+  }
+
+  // Show
+  overlay.classList.add('show');
+}
+
+function dismissCelebration() {
+  const overlay = document.getElementById('celebration-overlay');
+  overlay.classList.remove('show');
+
+  // Update all rendered screens + flash the next game header
+  renderAll();
+
+  // Flash the sticky header to draw attention to the update
+  const header = document.getElementById('next-game-header');
+  if (header) {
+    header.classList.remove('header-flash');
+    void header.offsetWidth; // force reflow
+    header.classList.add('header-flash');
+    setTimeout(() => header.classList.remove('header-flash'), 900);
+  }
+}
+
+/* ============================================================
+   QUICK RESULT SHEET  (5-tap on NEXT GAME label)
+============================================================ */
+
+let headerTapCount = 0;
+let headerTapTimer = null;
+
+function handleHeaderTap() {
+  headerTapCount++;
+  if (headerTapTimer) clearTimeout(headerTapTimer);
+  headerTapTimer = setTimeout(() => { headerTapCount = 0; }, 1800);
+  if (headerTapCount >= 5) {
+    headerTapCount = 0;
+    openQuickSheet();
+  }
+}
+
+function openQuickSheet() {
+  const next = getNextGame();
+  if (!next) { showToast('No more games — tournament complete!'); return; }
+
+  document.getElementById('qs-game-info').textContent = `DEL MAR WHITE vs ${next.opponent}`;
+  document.getElementById('qs-game-meta').textContent =
+    `${next.label} · ${next.dateLabel} · ${next.timeStr} · ${next.venue} ${next.venuePool}`;
+
+  const scoreHint = next.myScore != null
+    ? ` (${next.myScore}–${next.oppScore})`
+    : '';
+  const lossScoreHint = next.myScore != null && next.oppScore != null
+    ? ` (${next.oppScore}–${next.myScore})`
+    : '';
+
+  document.getElementById('qs-buttons').innerHTML = `
+    <button class="qs-win-btn" onclick="adminSetResult(${next.id}, 'win')">
+      ✅ WIN${scoreHint}
+    </button>
+    <button class="qs-loss-btn" onclick="adminSetResult(${next.id}, 'loss')">
+      ❌ LOSE${lossScoreHint}
+    </button>
+  `;
+
+  document.getElementById('qs-backdrop').classList.add('show');
+  document.getElementById('quick-sheet').classList.add('show');
+}
+
+function closeQuickSheet() {
+  document.getElementById('qs-backdrop').classList.remove('show');
+  document.getElementById('quick-sheet').classList.remove('show');
+}
+
+/* ============================================================
+   UTILITIES
+============================================================ */
+
+let toastTimeout = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+/* ============================================================
+   INIT
+============================================================ */
+
+loadState();
+
+// Initial team search render
+filterTeams('Del Mar');
+
+// Start on tournament selection screen
+// (already shown via HTML class="screen active")
+</script>
+</body>
+</html>
